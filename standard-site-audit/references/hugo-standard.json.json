@@ -1,0 +1,42 @@
+{{- /*
+  Hugo custom output format → emits every page as a site.standard.document payload,
+  with textContent generated at build time from .Plain (no page chrome, no scraping).
+
+  Wire it up in hugo.toml:
+
+    [outputFormats.StandardSite]
+      mediaType   = "application/json"
+      baseName    = "standard"
+      isPlainText = true
+      notAlternative = true
+
+    [outputs]
+      home = ["HTML", "RSS", "StandardSite"]
+
+  Then `hugo` writes public/standard.json, and sync-standard.mjs reconciles it
+  against your PDS. Save this file as layouts/_default/standard.json.json
+*/ -}}
+{{- $pages := where .Site.RegularPages "Params.draft" "!=" true -}}
+{{- $docs := slice -}}
+{{- range $pages -}}
+  {{- if and .Title .Date (not .Params.private) -}}
+    {{- $text := .Plain | htmlUnescape | chomp -}}
+    {{- if gt (len $text) 60000 -}}{{- $text = substr $text 0 60000 -}}{{- end -}}
+    {{- $desc := "" -}}
+    {{- with .Description }}{{ $desc = . }}{{ else }}{{ with .Summary }}{{ $desc = (. | plainify | chomp | truncate 280) }}{{ end }}{{ end -}}
+    {{- $doc := dict
+        "path"        .RelPermalink
+        "title"       .Title
+        "publishedAt" (.Date.UTC.Format "2006-01-02T15:04:05.000Z")
+        "textContent" $text
+    -}}
+    {{- with $desc }}{{ $doc = merge $doc (dict "description" .) }}{{ end -}}
+    {{- with .Params.tags }}{{ $doc = merge $doc (dict "tags" .) }}{{ end -}}
+    {{- if and .Lastmod (.Lastmod.After .Date) -}}
+      {{- $doc = merge $doc (dict "updatedAt" (.Lastmod.UTC.Format "2006-01-02T15:04:05.000Z")) -}}
+    {{- end -}}
+    {{- with .Params.cover }}{{ $doc = merge $doc (dict "coverImagePath" .) }}{{ end -}}
+    {{- $docs = $docs | append $doc -}}
+  {{- end -}}
+{{- end -}}
+{{- dict "generatedAt" (now.UTC.Format "2006-01-02T15:04:05.000Z") "site" .Site.BaseURL "documents" $docs | jsonify (dict "indent" "  ") -}}

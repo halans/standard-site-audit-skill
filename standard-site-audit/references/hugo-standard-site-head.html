@@ -1,0 +1,27 @@
+{{- /*
+  Emits the site.standard verification tags. Include from your <head> partial:
+
+      {{ partial "standard-site-head.html" . }}
+
+  Requires a lookup table mapping page path → record rkey. Generate it once with
+  `node sync-standard.mjs --emit-rkeys > data/standard_rkeys.json`, which writes:
+
+      { "/posts/what-is-rag/": "3mrh7qbcjn2lb", ... }
+
+  Hugo reads data/standard_rkeys.json automatically as .Site.Data.standard_rkeys
+*/ -}}
+
+{{- $did := .Site.Params.standardSiteDid -}}
+{{- $pubRkey := default "self" .Site.Params.standardSitePublicationRkey -}}
+
+{{- if $did -}}
+  {{- /* Publication hint — discovery only; .well-known remains authoritative */ -}}
+  {{- if .IsHome }}
+  <link rel="site.standard.publication" href="at://{{ $did }}/site.standard.publication/{{ $pubRkey }}">
+  {{- end }}
+
+  {{- /* Document tag — this is what proves the page belongs to the record */ -}}
+  {{- with (index .Site.Data.standard_rkeys .RelPermalink) }}
+  <link rel="site.standard.document" href="at://{{ $did }}/site.standard.document/{{ . }}">
+  {{- end }}
+{{- end -}}
